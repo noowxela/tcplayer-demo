@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>📺 网页电视 · iptv-org</title>
+  <link href="https://web.sdk.qcloud.com/player/tcplayer/release/v4.2.1/tcplayer.min.css" rel="stylesheet">
+  <script src="https://web.sdk.qcloud.com/player/tcplayer/release/v4.2.1/libs/hls.min.0.13.2m.js"></script>
+  <script src="https://web.sdk.qcloud.com/player/tcplayer/release/v4.5.0/tcplayer.v4.5.0.min.js"></script>
+  <style>
+    :root { --bg: #222432; --panel: #2c2f40; --panel2: #363a4f; --line: #44485f; --text: #f7f7f7; --muted: #a6a9bd; --accent: #ff6429; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    a { color: var(--accent); }
+    header { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    header h1 { font-size: 18px; margin: 0; }
+    header .src { color: var(--muted); font-size: 12px; }
+    header .sp { flex: 1; }
+    .bar { padding: 10px 18px 0; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    button, select, input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: .45; cursor: default; }
+    .tab { font-weight: 600; }
+    .chip { border-radius: 999px; padding: 3px 11px; font-size: 13px; }
+    input[type=search] { flex: 1; min-width: 160px; }
+    .count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    main { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 14px; padding: 12px 18px 24px; align-items: start; }
+    #list { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: calc(100vh - 200px); }
+    .ch { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .ch:last-child { border-bottom: 0; }
+    .ch:hover { background: var(--panel2); }
+    .ch.cur { background: rgba(255,100,41,.16); box-shadow: inset 3px 0 0 var(--accent); }
+    .ch.dead { opacity: .45; }
+    .ch .logo, .now .logo { width: 44px; height: 32px; object-fit: contain; flex: none; background: #fff1; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .ch .nm { flex: 1; min-width: 0; }
+    .ch .nm b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ch .nm span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .ch .fav { color: #ffc14d; }
+    .empty { padding: 24px; color: var(--muted); text-align: center; }
+    #stage { min-width: 0; }
+    #pwrap { position: relative; border-radius: 10px; overflow: hidden; background: #000; }
+    #player { width: 100%; height: 0; padding-top: 56.25%; }
+    #cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); background: #000; z-index: 9; pointer-events: none; text-align: center; padding: 20px; }
+    #cover.hide { display: none; }
+    .now { display: flex; gap: 12px; align-items: center; margin-top: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; flex-wrap: wrap; }
+    .now .logo { width: 64px; height: 44px; }
+    .now .info { flex: 1; min-width: 180px; }
+    .now .info b { font-size: 16px; }
+    .now .meta { color: var(--muted); font-size: 12px; }
+    #status { margin-top: 8px; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+    #status.err { color: #ff8a80; }
+    .note { margin-top: 14px; color: var(--muted); font-size: 12px; }
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; }
+      #stage { order: -1; }
+      #list { max-height: 55vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📺 网页电视</h1>
+    <span class="src">频道来自 <a href="https://github.com/iptv-org/iptv" target="_blank" rel="noopener">iptv-org</a> · 播放器 TCPlayer</span>
+    <span class="sp"></span>
+    <a href="./index.html">自己贴网址 →</a>
+  </header>
+
+  <div class="bar">
+    <div class="row" id="tabs"></div>
+    <div class="row" id="chips"></div>
+    <div class="row">
+      <input type="search" id="q" placeholder="🔍 搜索台名 / 类别" autocomplete="off">
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <main>
+    <div id="list"><div class="empty">载入中…</div></div>
+    <div id="stage">
+      <div id="pwrap">
+        <div id="cover"><span style="font-size:42px">📺</span><span>从左边选一台</span></div>
+        <video id="player" preload="auto" playsinline webkit-playsinline x5-playsinline></video>
+      </div>
+      <div class="now" id="now" hidden></div>
+      <div id="status"></div>
+      <div class="note">
+        有些台放不了是正常的: 来源不稳定、只在某些国家能看 (Geo-blocked)、只有 http 地址 (https 网页不能播)、或者对方不允许别的网站播放.
+        播不了会自动换同一台的下一个来源. ↑ ↓ 键换台.
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { parseM3U, groupChannels, playable, playlistUrl, matches } from './tv-m3u.js'
+
+    const API = 'https://iptv-org.github.io/api/'
+    const HTTPS = location.protocol === 'https:'
+    const TIMEOUT_MS = 15000
+    const QUICK = {
+      country: [['my', '🇲🇾 马来西亚'], ['sg', '🇸🇬 新加坡'], ['cn', '🇨🇳 中国'], ['hk', '🇭🇰 香港'], ['tw', '🇹🇼 台湾'], ['jp', '🇯🇵 日本'], ['kr', '🇰🇷 韩国'], ['us', '🇺🇸 美国'], ['gb', '🇬🇧 英国']],
+      language: [['zho', '中文'], ['msa', '马来文'], ['eng', '英文'], ['jpn', '日文'], ['kor', '韩文'], ['tha', '泰文']],
+      category: [['news', '📰 新闻'], ['sports', '⚽ 体育'], ['movies', '🎬 电影'], ['series', '📺 剧集'], ['music', '🎵 音乐'], ['kids', '🧸 儿童'], ['animation', '🎨 动画'], ['documentary', '🌍 纪录片'], ['entertainment', '🎉 娱乐'], ['cooking', '🍳 美食'], ['travel', '✈️ 旅游']],
+    }
+    const TABS = [['country', '国家'], ['language', '语言'], ['category', '类别'], ['fav', '⭐ 收藏'], ['recent', '🕘 最近']]
+    const CAT_ZH = Object.fromEntries(QUICK.category.map(([k, l]) => [k, l.replace(/^\S+\s/, '')]))
+
+    const store = {
+      get(k, d) { try { const v = JSON.parse(localStorage.getItem('tv.' + k)); return v == null ? d : v } catch { return d } },
+      set(k, v) { try { localStorage.setItem('tv.' + k, JSON.stringify(v)) } catch { } },
+    }
+    let LIST = store.get('list', { type: 'country', code: 'my', label: '🇲🇾 马来西亚' }) // remembers the last list
+    let TAB = LIST.type
+    let CHANNELS = [], SHOWN = [], CUR = null, timer = null, player = null, loadSeq = 0
+    const DEAD = new Set(JSON.parse(sessionStorage.getItem('tv.dead') || '[]')) // source urls that failed this session
+    const FULL = {} // lazily loaded country / language / category lists from the iptv-org API
+
+    const $ = (s) => document.querySelector(s)
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+    const favs = () => store.get('favs', [])
+    const isFav = (ch) => favs().some((f) => f.key === ch.key)
+    const snap = (ch) => ({ key: ch.key, name: ch.name, logo: ch.logo, groups: ch.groups, labels: ch.labels || [], sources: ch.sources })
+    const groupsZh = (gs) => gs.map((g) => CAT_ZH[g.toLowerCase()] || g).join(' · ')
+    const usable = (ch) => playable(ch, HTTPS).filter((s) => !DEAD.has(s.url))
+    function status(msg, err) { const el = $('#status'); el.textContent = msg || ''; el.className = err ? 'err' : '' }
+
+    // ------------------------------------------------------------ filters
+    function paintTabs() {
+      $('#tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab ${TAB === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')
+      if (TAB === 'fav' || TAB === 'recent') { $('#chips').innerHTML = `<span class="count">${TAB === 'fav' ? '收藏的台存在这个浏览器里' : '最近看过的 30 台'}</span>`; return }
+      const quick = QUICK[TAB], full = FULL[TAB]
+      const extra = LIST.type === TAB && !quick.some(([c]) => c === LIST.code) ? [[LIST.code, LIST.label]] : []
+      $('#chips').innerHTML = [...quick, ...extra].map(([c, l]) => `<button class="chip ${LIST.type === TAB && LIST.code === c ? 'on' : ''}" data-list="${esc(c)}" data-label="${esc(l)}">${esc(l)}</button>`).join('')
+        + `<select id="more"><option value="">更多…</option>${full ? full.map((x) => `<option value="${esc(x.code)}">${esc(x.label)}</option>`).join('') : '<option disabled>载入中…</option>'}</select>`
+      if (!full) loadFull(TAB)
+    }
+    async function loadFull(type) {
+      if (FULL[type] !== undefined) return
+      FULL[type] = null
+      const file = { country: 'countries.json', language: 'languages.json', category: 'categories.json' }[type]
+      try {
+        const rows = await (await fetch(API + file)).json()
+        FULL[type] = rows.map((r) => type === 'country' ? { code: r.code.toLowerCase(), label: `${r.flag || ''} ${r.name}`.trim() }
+          : type === 'language' ? { code: r.code, label: r.name } : { code: r.id, label: CAT_ZH[r.id] ? `${CAT_ZH[r.id]} (${r.name})` : r.name })
+          .sort((a, b) => a.label.replace(/^\S+\s/, '').localeCompare(b.label.replace(/^\S+\s/, '')))
+      } catch { FULL[type] = [] }
+      if (TAB === type) paintTabs()
+    }
+
+    // ------------------------------------------------------------ channel list
+    async function loadList(list) {
+      LIST = list; store.set('list', list); TAB = list.type
+      paintTabs()
+      if (list.type === 'fav' || list.type === 'recent') { CHANNELS = store.get(list.type === 'fav' ? 'favs' : 'recent', []); paintList(); return }
+      const seq = ++loadSeq
+      $('#list').innerHTML = '<div class="empty">载入频道列表…</div>'; $('#count').textContent = ''
+      try {
+        const r = await fetch(playlistUrl(list))
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        const chs = groupChannels(parseM3U(await r.text()))
+        if (seq !== loadSeq) return
+        CHANNELS = chs; paintList()
+      } catch (e) {
+        if (seq !== loadSeq) return
+        CHANNELS = []; $('#list').innerHTML = `<div class="empty">这个列表载入失败 (${esc(e.message)}).<br><button data-retry>重试</button></div>`
+      }
+    }
+    function paintList() {
+      const q = $('#q').value
+      SHOWN = CHANNELS.filter((c) => matches(c, q))
+      if (LIST.type !== 'recent' && LIST.type !== 'fav') SHOWN.sort((a, b) => (!usable(a).length) - (!usable(b).length)) // stable: the ones that can't play go last
+      const noWeb = CHANNELS.filter((c) => !playable(c, HTTPS).length).length
+      $('#count').textContent = `${SHOWN.length} / ${CHANNELS.length} 台` + (noWeb ? ` · ${noWeb} 台只有 http 来源, 这个网页播不了` : '')
+      if (!SHOWN.length) { $('#list').innerHTML = `<div class="empty">${CHANNELS.length ? '没有符合的台' : LIST.type === 'fav' ? '还没有收藏. 播放时按 ☆ 收藏.' : LIST.type === 'recent' ? '还没看过' : '这个列表是空的'}</div>`; return }
+      const fv = new Set(favs().map((f) => f.key))
+      $('#list').innerHTML = SHOWN.map((c, i) => {
+        const dead = !usable(c).length
+        const sub = [groupsZh(c.groups), c.sources.length > 1 ? `${c.sources.length} 个来源` : '', (c.labels || []).includes('Geo-blocked') ? '🌐 地区限制' : '', (c.labels || []).includes('Not 24/7') ? '非 24 小时' : '', dead ? (playable(c, HTTPS).length ? '✖ 刚才播不了' : '✖ 只有 http') : ''].filter(Boolean).join(' · ')
+        return `<div class="ch ${CUR && CUR.key === c.key ? 'cur' : ''} ${dead ? 'dead' : ''}" data-i="${i}">${c.logo ? `<img class="logo" src="${esc(c.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'logo',textContent:'📺'}))">` : '<span class="logo">📺</span>'}
+          <div class="nm"><b>${esc(c.name)}</b><span>${esc(sub)}</span></div>${fv.has(c.key) ? '<span class="fav">★</span>' : ''}</div>`
+      }).join('')
+      const cur = $('#list .ch.cur'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' })
+    }
+
+    // ------------------------------------------------------------ playing
+    function ensurePlayer(src) {
+      if (player) return
+      player = TCPlayer('player', { sources: [{ src }], autoplay: true, controls: true, preload: 'auto', language: 'zh-CN', bigPlayButton: true })
+      player.on('playing', () => { clearTimeout(timer); $('#cover').classList.add('hide'); const s = CUR && usable(CUR)[0]; status(`▶ 正在播放 ${CUR ? CUR.name : ''}${s && s.quality ? ' · ' + s.quality : ''}`) })
+      player.on('error', () => fail('播放出错'))
+      player.on('waiting', () => { if (CUR) status('缓冲中…') })
+    }
+    function play(ch) {
+      CUR = ch
+      const rec = store.get('recent', []).filter((r) => r.key !== ch.key); rec.unshift(snap(ch)); store.set('recent', rec.slice(0, 30))
+      paintNow(); paintList(); tryNext()
+    }
+    function tryNext() {
+      clearTimeout(timer)
+      const list = usable(CUR)
+      if (!list.length) {
+        const http = playable(CUR, false).length && !playable(CUR, HTTPS).length
+        status(http ? `✖ ${CUR.name} 只有 http 来源, https 网页播不了.` : `✖ ${CUR.name} 的来源现在都播不了. 按 ⏭ 下一台.`, true)
+        $('#cover').classList.remove('hide'); $('#cover').innerHTML = '<span style="font-size:42px">📡</span><span>这台现在播不了</span>'
+        paintNow(); paintList(); return
+      }
+      const s = list[0]
+      $('#cover').classList.remove('hide'); $('#cover').innerHTML = `<span style="font-size:42px">⏳</span><span>连接 ${esc(CUR.name)}${s.quality ? ' · ' + s.quality : ''}…</span>`
+      status(`连接中… (来源 ${playable(CUR, HTTPS).length - list.length + 1} / ${playable(CUR, HTTPS).length})`)
+      if (!player) ensurePlayer(s.url); else { player.src(s.url); try { player.play() } catch { } }
+      timer = setTimeout(() => fail('15 秒没有画面'), TIMEOUT_MS)
+    }
+    function fail(why) {
+      if (!CUR) return
+      const s = usable(CUR)[0]; if (!s) return
+      DEAD.add(s.url); sessionStorage.setItem('tv.dead', JSON.stringify([...DEAD].slice(-500)))
+      status(`${why}, 换下一个来源…`, true)
+      tryNext()
+    }
+    function paintNow() {
+      const el = $('#now'); if (!CUR) { el.hidden = true; return }
+      el.hidden = false
+      const all = playable(CUR, HTTPS).length, left = usable(CUR).length
+      el.innerHTML = `${CUR.logo ? `<img class="logo" src="${esc(CUR.logo)}" alt="" referrerpolicy="no-referrer">` : '<span class="logo">📺</span>'}
+        <div class="info"><b>${esc(CUR.name)}</b><div class="meta">${esc(groupsZh(CUR.groups) || '未分类')} · 来源 ${all ? `${Math.min(all - left + 1, all)} / ${all}` : '0'}${(CUR.labels || []).length ? ' · ' + esc(CUR.labels.join(', ')) : ''}</div></div>
+        <button data-act="fav">${isFav(CUR) ? '★ 已收藏' : '☆ 收藏'}</button>
+        <button data-act="retry" title="清除这台的失败记录, 从第一个来源重新试">🔄 重试</button>
+        <button data-act="prev">⏮ 上一台</button><button data-act="next">⏭ 下一台</button>`
+    }
+    function step(d) {
+      if (!SHOWN.length) return
+      let i = CUR ? SHOWN.findIndex((c) => c.key === CUR.key) : -1
+      for (let k = 0; k < SHOWN.length; k++) { i = (i + d + SHOWN.length) % SHOWN.length; if (usable(SHOWN[i]).length) return play(SHOWN[i]) }
+      status('这个列表里没有能播的台了', true)
+    }
+
+    // ------------------------------------------------------------ events
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab],[data-list],[data-i],[data-act],[data-retry]'); if (!b) return
+      if (b.dataset.tab) { const t = b.dataset.tab; if (t === 'fav' || t === 'recent') loadList({ type: t, code: t, label: t }); else { TAB = t; paintTabs() } return }
+      if (b.dataset.list) return loadList({ type: TAB, code: b.dataset.list, label: b.dataset.label })
+      if (b.dataset.retry !== undefined) return loadList(LIST)
+      if (b.dataset.i) return play(SHOWN[+b.dataset.i])
+      const a = b.dataset.act
+      if (a === 'fav') { let f = favs(); f = isFav(CUR) ? f.filter((x) => x.key !== CUR.key) : [snap(CUR), ...f]; store.set('favs', f); if (LIST.type === 'fav') CHANNELS = f; paintNow(); paintList() }
+      if (a === 'retry') { for (const s of CUR.sources) DEAD.delete(s.url); sessionStorage.setItem('tv.dead', JSON.stringify([...DEAD])); paintNow(); tryNext() }
+      if (a === 'next') step(1)
+      if (a === 'prev') step(-1)
+    })
+    document.addEventListener('change', (e) => {
+      if (e.target.id !== 'more' || !e.target.value) return
+      const o = e.target.selectedOptions[0]; loadList({ type: TAB, code: e.target.value, label: o.textContent })
+    })
+    $('#q').addEventListener('input', paintList)
+    document.addEventListener('keydown', (e) => {
+      if (e.target.closest('input,select,textarea')) return
+      if (e.key === 'ArrowDown') { e.preventDefault(); step(1) }
+      if (e.key === 'ArrowUp') { e.preventDefault(); step(-1) }
+    })
+
+    loadList(LIST)
+  </script>
+</body>
+</html>
